@@ -69,6 +69,7 @@ mod meter;
 pub mod rate;
 mod running_average;
 
+use std::collections::HashMap;
 use self::meter::{AttributionSource, Meter, ResourceType};
 use crate::ring::PeerKeyLocation;
 use std::time::Instant;
@@ -184,6 +185,32 @@ impl ResourceManager {
         } else {
             vec![]
         }
+    }
+
+    pub(crate) fn usage_proportions(
+        &self,
+    ) -> UsageProportions {
+        let mut proportions = HashMap::new();
+        for resource_type in ResourceType::iter() {
+            if let Some(usage) = self.meter.resource_usage_rate(resource_type) {
+                proportions.insert(resource_type, usage.per_second() / self.limits.get(resource_type));
+            }
+        }
+        UsageProportions::new(proportions)
+    }
+}
+
+pub(crate) struct UsageProportions {
+    pub proportions: HashMap<ResourceType, f64>,
+}
+
+impl UsageProportions {
+    pub fn new(proportions: HashMap<ResourceType, f64>) -> Self {
+        UsageProportions { proportions }
+    }
+
+    pub fn max_usage(&self) -> f64 {
+        self.proportions.values().cloned().fold(0.0, f64::max)
     }
 }
 
